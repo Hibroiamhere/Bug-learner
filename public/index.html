@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BugLearner - Learn Bug Hunting</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand" onclick="location.href='/'">
+      <span class="bug-icon">🐛</span> BugLearner
+    </div>
+    <div class="nav-links">
+      <a href="/" class="active">Labs</a>
+      <div class="stats-badge" id="progressBadge">0/20 Solved</div>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <h1>Learn Bug Hunting</h1>
+    <p class="subtitle">Real vulnerable labs • Hands-on practice • Basic to Advanced</p>
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="XSS">XSS</button>
+      <button class="filter-btn" data-filter="SQL Injection">SQLi</button>
+      <button class="filter-btn" data-filter="IDOR">IDOR</button>
+      <button class="filter-btn" data-filter="CSRF">CSRF</button>
+      <button class="filter-btn" data-filter="Authentication">Auth</button>
+      <button class="filter-btn" data-filter="SSRF">SSRF</button>
+      <button class="filter-btn" data-filter="Command Injection">Cmdi</button>
+      <button class="filter-btn" data-filter="Path Traversal">Path</button>
+      <button class="filter-btn" data-filter="Info Disclosure">Info</button>
+      <button class="filter-btn" data-filter="Race Condition">Race</button>
+    </div>
+  </div>
+
+  <div class="difficulty-sections" id="labContainer">
+    <div class="diff-section" id="easySection">
+      <div class="diff-header easy"><span class="diff-icon">🟢</span> Easy</div>
+      <div class="lab-grid" id="easyGrid"></div>
+    </div>
+    <div class="diff-section" id="mediumSection">
+      <div class="diff-header medium"><span class="diff-icon">🟡</span> Medium</div>
+      <div class="lab-grid" id="mediumGrid"></div>
+    </div>
+    <div class="diff-section" id="hardSection">
+      <div class="diff-header hard"><span class="diff-icon">🔴</span> Hard</div>
+      <div class="lab-grid" id="hardGrid"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>⚠️ For educational purposes only • Never test bugs on systems you don't own</p>
+  </footer>
+
+  <script src="/js/main.js"></script>
+</body>
+</html>
