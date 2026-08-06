@@ -1,17 +1,22 @@
 {
-  "name": "bug-learner",
-  "version": "1.0.0",
-  "description": "Learn bug hunting from basic to advanced - hands-on vulnerable lab",
+  "name": "auroradrive-ctf-lab",
+  "version": "2.0.0",
+  "description": "A deliberately vulnerable, realistic EV-company web lab for authorized local bug-bounty and CTF practice.",
   "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js",
+    "smoke": "node scripts/smoke-test.js",
+    "lab:hosts": "node scripts/print-hosts.js"
   },
   "dependencies": {
-    "express": "^4.18.2",
-    "cookie-parser": "^1.4.6",
-    "body-parser": "^1.20.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "node-fetch": "^2.7.0"
+    "sql.js": "^1.14.1"
   }
 }

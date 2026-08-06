@@ -1,0 +1,10 @@
+AuroraDrive Owner Documents
+===========================
+
+Welcome to your owner document space.
+
+Available documents:
+- welcome.txt
+- charging-care.txt
+
+The portal should only allow files in this directory.

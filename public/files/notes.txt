@@ -1,8 +1,0 @@
-Internal Notes
-==============
-
-TODO: Fix the file access vulnerability
-TODO: Add authentication to admin panel
-TODO: Remove debug endpoints before production
-
-IMPORTANT: Never expose /etc/passwd or /etc/shadow
