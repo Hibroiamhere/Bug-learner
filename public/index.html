@@ -3,56 +3,301 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BugLearner - Learn Bug Hunting</title>
+  <title>VulnCorp Industries | Security Research Platform</title>
   <link rel="stylesheet" href="/css/main.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+  <!-- Navigation -->
   <nav class="navbar">
-    <div class="nav-brand" onclick="location.href='/'">
-      <span class="bug-icon">🐛</span> BugLearner
-    </div>
-    <div class="nav-links">
-      <a href="/" class="active">Labs</a>
-      <div class="stats-badge" id="progressBadge">0/20 Solved</div>
+    <div class="nav-container">
+      <div class="nav-brand" onclick="location.href='/'">
+        <svg class="brand-logo" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="40" height="40" rx="8" fill="#1a1a2e"/>
+          <path d="M20 10L24 18H16L20 10Z" fill="#00d9ff"/>
+          <circle cx="20" cy="24" r="6" fill="#00d9ff"/>
+        </svg>
+        <span class="brand-text">VulnCorp<span class="brand-accent">.io</span></span>
+      </div>
+      <div class="nav-menu">
+        <a href="/" class="nav-link active">Vulnerabilities</a>
+        <a href="#" class="nav-link">Bug Bounty</a>
+        <a href="#" class="nav-link">Tools</a>
+        <a href="#" class="nav-link">Documentation</a>
+      </div>
+      <div class="nav-actions">
+        <div class="hunter-rank" id="hunterRank">
+          <span class="rank-icon">🎯</span>
+          <span class="rank-label">Novice Hunter</span>
+        </div>
+        <div class="progress-pill" id="progressPill">
+          <span class="progress-count" id="progressCount">0</span>
+          <span class="progress-total">/20</span>
+        </div>
+        <button class="btn-primary">Start Hunting</button>
+      </div>
     </div>
   </nav>
 
-  <div class="hero">
-    <h1>Learn Bug Hunting</h1>
-    <p class="subtitle">Real vulnerable labs • Hands-on practice • Basic to Advanced</p>
-    <div class="filters">
-      <button class="filter-btn active" data-filter="all">All</button>
-      <button class="filter-btn" data-filter="XSS">XSS</button>
-      <button class="filter-btn" data-filter="SQL Injection">SQLi</button>
-      <button class="filter-btn" data-filter="IDOR">IDOR</button>
-      <button class="filter-btn" data-filter="CSRF">CSRF</button>
-      <button class="filter-btn" data-filter="Authentication">Auth</button>
-      <button class="filter-btn" data-filter="SSRF">SSRF</button>
-      <button class="filter-btn" data-filter="Command Injection">Cmdi</button>
-      <button class="filter-btn" data-filter="Path Traversal">Path</button>
-      <button class="filter-btn" data-filter="Info Disclosure">Info</button>
-      <button class="filter-btn" data-filter="Race Condition">Race</button>
+  <!-- Hero Section -->
+  <section class="hero-section">
+    <div class="hero-content">
+      <div class="hero-badge">
+        <span class="badge-dot"></span>
+        Live Vulnerability Lab Environment
+      </div>
+      <h1 class="hero-title">Master the Art of<br/><span class="gradient-text">Bug Hunting</span></h1>
+      <p class="hero-subtitle">Practice on real-world vulnerable applications. From XSS to Race Conditions — learn the techniques used by top security researchers worldwide.</p>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <span class="stat-value">20+</span>
+          <span class="stat-label">Vulnerabilities</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <span class="stat-value">OWASP</span>
+          <span class="stat-label">Top 10 Covered</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <span class="stat-value">OSCP</span>
+          <span class="stat-label">Exam Ready</span>
+        </div>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <div class="difficulty-sections" id="labContainer">
-    <div class="diff-section" id="easySection">
-      <div class="diff-header easy"><span class="diff-icon">🟢</span> Easy</div>
-      <div class="lab-grid" id="easyGrid"></div>
+  <!-- Tools Section -->
+  <section class="tools-section">
+    <div class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">Reconnaissance Tools</h2>
+        <p class="section-desc">Simulate real bug hunting workflow with integrated tools</p>
+      </div>
+      <div class="tools-grid">
+        <div class="tool-card" onclick="openTool('subdomain')">
+          <div class="tool-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+          </div>
+          <h3>Subdomain Enum</h3>
+          <p>Discover subdomains like using Sublist3r or Amass</p>
+          <span class="tool-tag">Recon</span>
+        </div>
+        <div class="tool-card" onclick="openTool('gobuster')">
+          <div class="tool-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            </svg>
+          </div>
+          <h3>Directory Buster</h3>
+          <p>Find hidden paths and files like Gobuster or Dirb</p>
+          <span class="tool-tag">Discovery</span>
+        </div>
+        <div class="tool-card" onclick="openTool('nikto')">
+          <div class="tool-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <h3>Vulnerability Scanner</h3>
+          <p>Automated scanning like Nikto or Nessus</p>
+          <span class="tool-tag">Scan</span>
+        </div>
+        <div class="tool-card" onclick="openTool('burp')">
+          <div class="tool-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <path d="M12 17v4M8 21h8"/>
+            </svg>
+          </div>
+          <h3>Request Interceptor</h3>
+          <p>Capture and modify requests like Burp Suite</p>
+          <span class="tool-tag">Proxy</span>
+        </div>
+      </div>
     </div>
-    <div class="diff-section" id="mediumSection">
-      <div class="diff-header medium"><span class="diff-icon">🟡</span> Medium</div>
-      <div class="lab-grid" id="mediumGrid"></div>
-    </div>
-    <div class="diff-section" id="hardSection">
-      <div class="diff-header hard"><span class="diff-icon">🔴</span> Hard</div>
-      <div class="lab-grid" id="hardGrid"></div>
-    </div>
-  </div>
+  </section>
 
+  <!-- Vulnerabilities Section -->
+  <section class="vulns-section">
+    <div class="section-container">
+      <div class="section-header">
+        <div class="section-title-group">
+          <h2 class="section-title">Vulnerability Labs</h2>
+          <span class="section-badge">Interactive</span>
+        </div>
+        <p class="section-desc">Hands-on labs covering OWASP Top 10 and beyond. Each vulnerability includes hints, guided learning, and real-world scenarios.</p>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="filter-tabs">
+        <button class="filter-tab active" data-filter="all">
+          <span>All Vulnerabilities</span>
+        </button>
+        <button class="filter-tab" data-filter="XSS">
+          <span>XSS</span>
+        </button>
+        <button class="filter-tab" data-filter="SQL Injection">
+          <span>SQLi</span>
+        </button>
+        <button class="filter-tab" data-filter="IDOR">
+          <span>IDOR</span>
+        </button>
+        <button class="filter-tab" data-filter="CSRF">
+          <span>CSRF</span>
+        </button>
+        <button class="filter-tab" data-filter="Authentication">
+          <span>Auth</span>
+        </button>
+        <button class="filter-tab" data-filter="SSRF">
+          <span>SSRF</span>
+        </button>
+        <button class="filter-tab" data-filter="Command Injection">
+          <span>Cmd Injection</span>
+        </button>
+        <button class="filter-tab" data-filter="Path Traversal">
+          <span>Path Traversal</span>
+        </button>
+        <button class="filter-tab" data-filter="Info Disclosure">
+          <span>Info Disclosure</span>
+        </button>
+        <button class="filter-tab" data-filter="Race Condition">
+          <span>Race Condition</span>
+        </button>
+      </div>
+
+      <!-- Labs Grid -->
+      <div class="labs-container" id="labContainer">
+        <div class="difficulty-group" id="easyGroup">
+          <div class="group-header">
+            <div class="group-indicator easy"></div>
+            <span class="group-title">Fundamental</span>
+            <span class="group-count" id="easyCount">0 labs</span>
+          </div>
+          <div class="labs-grid" id="easyGrid"></div>
+        </div>
+        <div class="difficulty-group" id="mediumGroup">
+          <div class="group-header">
+            <div class="group-indicator medium"></div>
+            <span class="group-title">Intermediate</span>
+            <span class="group-count" id="mediumCount">0 labs</span>
+          </div>
+          <div class="labs-grid" id="mediumGrid"></div>
+        </div>
+        <div class="difficulty-group" id="hardGroup">
+          <div class="group-header">
+            <div class="group-indicator hard"></div>
+            <span class="group-title">Advanced</span>
+            <span class="group-count" id="hardCount">0 labs</span>
+          </div>
+          <div class="labs-grid" id="hardGrid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Learning Path Section -->
+  <section class="path-section">
+    <div class="section-container">
+      <div class="section-header">
+        <h2 class="section-title">Your Learning Path</h2>
+        <p class="section-desc">Progress from novice to elite bug hunter</p>
+      </div>
+      <div class="path-timeline">
+        <div class="path-step completed">
+          <div class="step-marker">✓</div>
+          <div class="step-content">
+            <h4>Understanding HTTP</h4>
+            <p>Learn request/response cycles, headers, cookies</p>
+          </div>
+        </div>
+        <div class="path-step completed">
+          <div class="step-marker">✓</div>
+          <div class="step-content">
+            <h4>Web Fundamentals</h4>
+            <p>HTML, JavaScript, DOM manipulation basics</p>
+          </div>
+        </div>
+        <div class="path-step active">
+          <div class="step-marker">→</div>
+          <div class="step-content">
+            <h4>Vulnerability Discovery</h4>
+            <p>XSS, SQLi, IDOR — find and exploit bugs</p>
+          </div>
+        </div>
+        <div class="path-step">
+          <div class="step-marker">○</div>
+          <div class="step-content">
+            <h4>Advanced Exploitation</h4>
+            <p>SSRF, Race Conditions, JWT attacks</p>
+          </div>
+        </div>
+        <div class="path-step">
+          <div class="step-marker">○</div>
+          <div class="step-content">
+            <h4>Bug Bounty Ready</h4>
+            <p>Real-world methodology, report writing</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
   <footer class="footer">
-    <p>⚠️ For educational purposes only • Never test bugs on systems you don't own</p>
+    <div class="footer-container">
+      <div class="footer-brand">
+        <svg class="brand-logo" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="40" height="40" rx="8" fill="#1a1a2e"/>
+          <path d="M20 10L24 18H16L20 10Z" fill="#00d9ff"/>
+          <circle cx="20" cy="24" r="6" fill="#00d9ff"/>
+        </svg>
+        <p>Professional bug hunting training platform for aspiring security researchers.</p>
+      </div>
+      <div class="footer-links">
+        <div class="link-group">
+          <h4>Platform</h4>
+          <a href="#">Vulnerabilities</a>
+          <a href="#">Bug Bounty Program</a>
+          <a href="#">Leaderboard</a>
+        </div>
+        <div class="link-group">
+          <h4>Resources</h4>
+          <a href="#">Documentation</a>
+          <a href="#">Write-ups</a>
+          <a href="#">Cheatsheets</a>
+        </div>
+        <div class="link-group">
+          <h4>Community</h4>
+          <a href="#">Discord</a>
+          <a href="#">Twitter</a>
+          <a href="#">GitHub</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>⚠️ <strong>Educational Purpose Only</strong> — Never test vulnerabilities on systems you don't own or have explicit permission to test.</p>
+      <p class="copyright">© 2024 VulnCorp Industries. All rights reserved.</p>
+    </div>
   </footer>
+
+  <!-- Tool Modal -->
+  <div class="modal-overlay" id="toolModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="toolTitle">Tool Name</h3>
+        <button class="modal-close" onclick="closeTool()">×</button>
+      </div>
+      <div class="modal-body" id="toolBody">
+        <!-- Tool content injected here -->
+      </div>
+    </div>
+  </div>
 
   <script src="/js/main.js"></script>
 </body>
