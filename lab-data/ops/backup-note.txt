@@ -1,0 +1,7 @@
+AuroraDrive release operations note
+===================================
+
+The document viewer was moved before the final path validation patch.
+Do not use this release outside the isolated training environment.
+
+CTF verification: AURORA{document_root_escaped}

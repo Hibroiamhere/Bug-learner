@@ -1,329 +1,252 @@
-// Pure JS in-memory mini SQL engine that actually parses SQL strings
-// VULNERABLE by design - injected SQL actually executes!
+/*
+ * AuroraDrive Lab database
+ * ------------------------
+ * This is a real SQLite-compatible engine running in memory through sql.js.
+ * Safe application paths use parameterised statements. Selected training routes
+ * deliberately call raw() so learners can observe realistic SQL injection.
+ */
 
-class MiniSQL {
-  constructor() {
-    this.tables = {};
-  }
+const path = require('path');
+const initSqlJs = require('sql.js');
 
-  createTable(name, columns) {
-    this.tables[name] = { columns, rows: [] };
-  }
+let SQL;
+let db;
 
-  insert(name, row) {
-    this.tables[name].rows.push(row);
-  }
+const WASM_DIRECTORY = path.dirname(require.resolve('sql.js/dist/sql-wasm.js'));
 
-  // Execute raw SQL string
-  exec(sql) {
-    sql = sql.trim();
-    // Remove trailing semicolons
-    sql = sql.replace(/;+$/, '').trim();
-    const upper = sql.toUpperCase();
+function ensureReady() {
+  if (!db) throw new Error('Database has not been initialised.');
+}
 
-    if (upper.startsWith('SELECT')) return this._execSelect(sql);
-    if (upper.startsWith('UPDATE')) return this._execUpdate(sql);
-    if (upper.startsWith('INSERT')) return this._execInsert(sql);
-    if (upper.startsWith('DELETE')) return this._execDelete(sql);
+function rowsFromResultSets(resultSets) {
+  return resultSets.flatMap(result => result.values.map(values =>
+    Object.fromEntries(result.columns.map((column, index) => [column, values[index]]))
+  ));
+}
 
-    return { type: 'unknown' };
-  }
-
-  _stripComments(sql) {
-    // Remove -- comments (everything after -- to end of line)
-    return sql.replace(/--.*$/gm, '').trim();
-  }
-
-  _execSelect(sql) {
-    // Strip SQL comments first (this is what makes -- injection work)
-    const stripped = this._stripComments(sql);
-
-    // Parse: SELECT col1, col2 FROM table [WHERE condition]
-    const selectMatch = stripped.match(/SELECT\s+(.+?)\s+FROM\s+(\w+)\s*(.*)/i);
-    if (!selectMatch) return { type: 'error', error: 'Invalid SELECT', data: [] };
-
-    const colStr = selectMatch[1];
-    const tableName = selectMatch[2];
-    const rest = selectMatch[3].trim();
-
-    if (!this.tables[tableName]) return { type: 'error', error: `Table ${tableName} not found`, data: [] };
-
-    const table = this.tables[tableName];
-
-    // Parse columns
-    let cols;
-    if (colStr.trim() === '*') {
-      cols = table.columns.map(c => c.name);
-    } else {
-      cols = colStr.split(',').map(c => c.trim());
-    }
-
-    // Start with all rows
-    let rows = [...table.rows];
-
-    // Parse WHERE
-    const whereMatch = rest.match(/WHERE\s+(.+)/i);
-    if (whereMatch) {
-      const whereClause = whereMatch[1].trim();
-      rows = rows.filter(row => this._evalCondition(row, table, whereClause));
-    }
-
-    // Project columns
-    const result = rows.map(row => {
-      const obj = {};
-      cols.forEach(col => {
-        const colName = col.includes('.') ? col.split('.')[1] : col;
-        // Try to find column case-insensitively
-        const colDef = table.columns.find(c => c.name.toLowerCase() === colName.toLowerCase());
-        if (colDef) {
-          obj[colDef.name] = row[colDef.index];
-        } else {
-          // Column not found, might be from injection - set to null
-          obj[colName] = null;
-        }
-      });
-      return obj;
-    });
-
-    return { type: 'select', data: result };
-  }
-
-  _evalCondition(row, table, condition) {
-    try {
-      let expr = condition;
-
-      // Sort columns by name length (longest first) to avoid partial replacements
-      const sortedCols = [...table.columns].sort((a, b) => b.name.length - a.name.length);
-
-      for (const col of sortedCols) {
-        const val = row[col.index];
-        let replacement;
-        if (typeof val === 'string') {
-          replacement = `"${val.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-        } else if (val === null || val === undefined) {
-          replacement = 'null';
-        } else {
-          replacement = String(val);
-        }
-        // Replace column name as a word boundary
-        expr = expr.replace(new RegExp(`\\b${col.name}\\b`, 'gi'), replacement);
-      }
-
-      // Replace SQL string quotes: 'value' → "value" for JS eval
-      expr = expr.replace(/'([^']*)'/g, '"$1"');
-
-      // Replace SQL operators with JS equivalents
-      expr = expr.replace(/\bAND\b/gi, '&&');
-      expr = expr.replace(/\bOR\b/gi, '||');
-      expr = expr.replace(/<>/g, '!=');
-      expr = expr.replace(/\bTRUE\b/gi, 'true');
-      expr = expr.replace(/\bFALSE\b/gi, 'false');
-
-      // Convert SQL = to JS == (but not !=, <=, >=, ==)
-      expr = expr.replace(/([^!=<>])=([^=])/g, '$1==$2');
-      expr = expr.replace(/^=([^=])/g, '==$1');
-
-      // Evaluate
-      const result = new Function(`"use strict"; return (${expr})`)();
-      return !!result;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  _execUpdate(sql) {
-    const match = sql.match(/UPDATE\s+(\w+)\s+SET\s+(\w+)\s*=\s*'([^']*)'\s+WHERE\s+(\w+)\s*=\s*(\d+)/i);
-    if (!match) return { type: 'error', error: 'Invalid UPDATE' };
-    const [, tableName, setCol, setVal, whereCol, whereVal] = match;
-    if (!this.tables[tableName]) return { type: 'error', error: 'Table not found' };
-    const table = this.tables[tableName];
-    const setIdx = table.columns.findIndex(c => c.name.toLowerCase() === setCol.toLowerCase());
-    const whereIdx = table.columns.findIndex(c => c.name.toLowerCase() === whereCol.toLowerCase());
-    let count = 0;
-    table.rows.forEach(row => {
-      if (String(row[whereIdx]) === String(whereVal)) {
-        row[setIdx] = setVal;
-        count++;
-      }
-    });
-    return { type: 'update', changes: count };
-  }
-
-  _execInsert(sql) {
-    const match = sql.match(/INSERT\s+INTO\s+(\w+)\s+VALUES\s*\((.+)\)/i);
-    if (!match) return { type: 'error', error: 'Invalid INSERT' };
-    const tableName = match[1];
-    const valStr = match[2];
-    if (!this.tables[tableName]) return { type: 'error', error: 'Table not found' };
-    const values = this._parseValues(valStr);
-    this.tables[tableName].rows.push(values);
-    return { type: 'insert' };
-  }
-
-  _parseValues(valStr) {
-    const values = [];
-    let current = '';
-    let inString = false;
-    let stringChar = '';
-
-    for (let i = 0; i < valStr.length; i++) {
-      const ch = valStr[i];
-      if (inString) {
-        if (ch === stringChar) {
-          inString = false;
-          values.push(current);
-          current = '';
-        } else {
-          current += ch;
-        }
-      } else {
-        if (ch === "'" || ch === '"') {
-          inString = true;
-          stringChar = ch;
-          current = '';
-        } else if (ch === ',') {
-          const v = current.trim();
-          if (v !== '') {
-            values.push(!isNaN(v) ? Number(v) : v);
-          }
-          current = '';
-        } else {
-          current += ch;
-        }
-      }
-    }
-    const last = current.trim();
-    if (last !== '') {
-      values.push(!isNaN(last) ? Number(last) : last);
-    }
-    return values;
-  }
-
-  _execDelete(sql) {
-    const match = sql.match(/DELETE\s+FROM\s+(\w+)/i);
-    if (!match) return { type: 'error', error: 'Invalid DELETE' };
-    const tableName = match[1];
-    if (this.tables[tableName]) {
-      this.tables[tableName].rows = [];
-    }
-    return { type: 'delete' };
-  }
-
-  // Prepared statement interface (safe - uses parameterized queries)
-  prepare(sql) {
-    return {
-      all: (...params) => {
-        const finalSql = this._bind(sql, params);
-        const result = this.exec(finalSql);
-        return result.type === 'select' ? result.data : [];
-      },
-      get: (...params) => {
-        const finalSql = this._bind(sql, params);
-        const result = this.exec(finalSql);
-        return result.type === 'select' && result.data.length > 0 ? result.data[0] : null;
-      },
-      run: (...params) => {
-        const finalSql = this._bind(sql, params);
-        return this.exec(finalSql);
-      }
-    };
-  }
-
-  _bind(sql, params) {
-    let i = 0;
-    return sql.replace(/\?/g, () => {
-      if (i >= params.length) return 'NULL';
-      const val = params[i++];
-      if (typeof val === 'string') return `'${val.replace(/'/g, "''")}'`;
-      if (val === undefined || val === null) return 'NULL';
-      return String(val);
-    });
+function query(sql, params = []) {
+  ensureReady();
+  const statement = db.prepare(sql);
+  try {
+    statement.bind(params);
+    const rows = [];
+    while (statement.step()) rows.push(statement.getAsObject());
+    return rows;
+  } finally {
+    statement.free();
   }
 }
 
-// ─── INITIALIZE DATABASE ───
-const db = new MiniSQL();
+function get(sql, params = []) {
+  return query(sql, params)[0] || null;
+}
 
-// Create tables
-db.createTable('users', [
-  { name: 'id', index: 0 },
-  { name: 'username', index: 1 },
-  { name: 'password', index: 2 },
-  { name: 'email', index: 3 },
-  { name: 'role', index: 4 }
-]);
+function run(sql, params = []) {
+  ensureReady();
+  db.run(sql, params);
+  return { changes: db.getRowsModified() };
+}
 
-db.createTable('profiles', [
-  { name: 'id', index: 0 },
-  { name: 'name', index: 1 },
-  { name: 'email', index: 2 },
-  { name: 'phone', index: 3 },
-  { name: 'apiKey', index: 4 },
-  { name: 'ssn', index: 5 },
-  { name: 'bio', index: 6 }
-]);
+// Intentionally unsafe: only use this method from routes clearly marked as labs.
+function raw(sql) {
+  ensureReady();
+  return rowsFromResultSets(db.exec(sql));
+}
 
-db.createTable('products', [
-  { name: 'id', index: 0 },
-  { name: 'name', index: 1 },
-  { name: 'price', index: 2 },
-  { name: 'description', index: 3 },
-  { name: 'category', index: 4 }
-]);
+function scalar(sql, params = []) {
+  const row = get(sql, params);
+  return row ? Object.values(row)[0] : null;
+}
 
-db.createTable('comments', [
-  { name: 'id', index: 0 },
-  { name: 'author', index: 1 },
-  { name: 'text', index: 2 }
-]);
+function createSchema() {
+  db.run(`
+    PRAGMA foreign_keys = OFF;
 
-// Seed data
-db.insert('users', [1, 'admin', 'admin123', 'admin@buglearner.local', 'admin']);
-db.insert('users', [2, 'user', 'password123', 'user@buglearner.local', 'user']);
-db.insert('users', [3, 'bob', 'bob456', 'bob@buglearner.local', 'user']);
-db.insert('users', [4, 'alice', 'alice789', 'alice@buglearner.local', 'user']);
+    CREATE TABLE accounts (
+      id INTEGER PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      password TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'owner',
+      plan TEXT NOT NULL DEFAULT 'Core',
+      api_key TEXT,
+      ctf_flag TEXT
+    );
 
-db.insert('profiles', [1, 'Admin User', 'admin@buglearner.local', '555-0001', 'ak_admin_sk_9f8e7d6c5b', '123-45-6789', 'System administrator']);
-db.insert('profiles', [2, 'Regular User', 'user@buglearner.local', '555-0002', 'ak_user_sk_4a3b2c1d0e', '987-65-4321', 'Just a regular user']);
-db.insert('profiles', [3, 'Bob Smith', 'bob@buglearner.local', '555-0003', 'ak_bob_sk_7f8e9d0c1b', '456-78-9012', 'Bob here']);
-db.insert('profiles', [4, 'Alice Jones', 'alice@buglearner.local', '555-0004', 'ak_alice_sk_2c3d4e5f6g', '321-54-8765', 'Alice here']);
+    CREATE TABLE owner_profiles (
+      account_id INTEGER PRIMARY KEY,
+      phone TEXT,
+      home_city TEXT,
+      vehicle_vin TEXT,
+      preferred_charger TEXT,
+      marketing_opt_in INTEGER DEFAULT 0
+    );
 
-db.insert('products', [1, 'Laptop', 999.99, 'High performance laptop', 'electronics']);
-db.insert('products', [2, 'Phone', 699.99, 'Smart phone', 'electronics']);
-db.insert('products', [3, 'Book', 19.99, 'Learning book', 'books']);
-db.insert('products', [4, 'Shirt', 29.99, 'Cotton shirt', 'clothing']);
-db.insert('products', [5, 'Keyboard', 79.99, 'Mechanical keyboard', 'electronics']);
+    CREATE TABLE vehicles (
+      id INTEGER PRIMARY KEY,
+      model TEXT NOT NULL,
+      trim TEXT NOT NULL,
+      msrp INTEGER NOT NULL,
+      range_km INTEGER NOT NULL,
+      acceleration TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      available INTEGER DEFAULT 1
+    );
 
-db.insert('comments', [1, 'Admin', 'Welcome to BugLearner! Practice your bug hunting skills here.']);
-db.insert('comments', [2, 'User1', 'This platform is great for learning!']);
+    -- Legacy catalogue migration table. It is not linked from the normal UI.
+    -- Its matching column shape makes the UNION training exercise realistic.
+    CREATE TABLE catalog_migrations (
+      id INTEGER PRIMARY KEY,
+      model TEXT NOT NULL,
+      trim TEXT NOT NULL,
+      msrp INTEGER NOT NULL,
+      range_km INTEGER NOT NULL,
+      acceleration TEXT NOT NULL,
+      summary TEXT NOT NULL
+    );
 
-let commentId = 3;
+    CREATE TABLE orders (
+      id INTEGER PRIMARY KEY,
+      account_id INTEGER NOT NULL,
+      reservation_code TEXT NOT NULL,
+      vehicle_model TEXT NOT NULL,
+      state TEXT NOT NULL,
+      delivery_window TEXT NOT NULL
+    );
 
-// ─── EXPORT ───
+    CREATE TABLE invoices (
+      id INTEGER PRIMARY KEY,
+      account_id INTEGER NOT NULL,
+      invoice_number TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      document_name TEXT NOT NULL,
+      ctf_flag TEXT
+    );
+
+    CREATE TABLE support_tickets (
+      id INTEGER PRIMARY KEY,
+      account_id INTEGER NOT NULL,
+      subject TEXT NOT NULL,
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE charging_sites (
+      id INTEGER PRIMARY KEY,
+      city TEXT NOT NULL,
+      country TEXT NOT NULL,
+      stalls INTEGER NOT NULL,
+      power_kw INTEGER NOT NULL,
+      status TEXT NOT NULL
+    );
+
+    CREATE TABLE referral_wallets (
+      account_id INTEGER PRIMARY KEY,
+      balance INTEGER NOT NULL DEFAULT 100,
+      successful_withdrawals INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE maintenance_notices (
+      id INTEGER PRIMARY KEY,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      published_at TEXT NOT NULL
+    );
+  `);
+}
+
+function seedData() {
+  const accounts = [
+    [1, 'elena.rossi@auroradrive.test', 'alpine-2026', 'Elena Rossi', 'executive', 'Signature', 'ak_live_elena_4b9d0bf0', 'AURORA{auth_boundary_bypassed}'],
+    [2, 'maya.chen@auroradrive.test', 'northstar-2026', 'Maya Chen', 'owner', 'Core', 'ak_live_maya_3e11ac83', null],
+    [3, 'daniel.okafor@auroradrive.test', 'charge-forward', 'Daniel Okafor', 'owner', 'Performance', 'ak_live_daniel_92ab7c11', null],
+    [4, 'ops@auroradrive.test', 'ops-only-2026', 'Operations Bot', 'admin', 'Internal', 'ak_ops_17f4e2aa', 'AURORA{admin_console_exposed}']
+  ];
+  accounts.forEach(row => run('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)', row));
+
+  const profiles = [
+    [1, '+41 44 555 0101', 'Zürich', 'AUR-X1-ELENA-0042', 'North Loop 08', 0],
+    [2, '+1 415 555 0182', 'San Francisco', 'AUR-S2-MAYA-7821', 'Mission Bay 14', 1],
+    [3, '+44 20 7946 0231', 'London', 'AUR-S1-DANIEL-1924', 'Canary Wharf 06', 0],
+    [4, '+1 650 555 0199', 'Palo Alto', 'AUR-OPS-FLEET-001', 'HQ Lab', 0]
+  ];
+  profiles.forEach(row => run('INSERT INTO owner_profiles VALUES (?, ?, ?, ?, ?, ?)', row));
+
+  const vehicles = [
+    [1, 'Astra S', 'Long Range', 64900, 672, '0–100 km/h in 4.2s', 'Grand touring electric sedan with dual-motor confidence.', 1],
+    [2, 'Astra S', 'Performance', 82900, 592, '0–100 km/h in 2.9s', 'Track-tuned flagship sedan with carbon composite aero.', 1],
+    [3, 'Vega X', 'Adventure', 71900, 548, '0–100 km/h in 4.7s', 'Three-row electric SUV designed for long weekends.', 1],
+    [4, 'Nova 3', 'Core', 42900, 512, '0–100 km/h in 5.8s', 'The compact electric car, engineered around everyday range.', 1]
+  ];
+  vehicles.forEach(row => run('INSERT INTO vehicles VALUES (?, ?, ?, ?, ?, ?, ?, ?)', row));
+
+  [
+    [81, 'Migration record', 'archive-2024', 0, 0, 'internal only', 'Catalogue migration verification: AURORA{catalog_union_extracted}']
+  ].forEach(row => run('INSERT INTO catalog_migrations VALUES (?, ?, ?, ?, ?, ?, ?)', row));
+
+  const orders = [
+    [101, 2, 'RSV-9M7A-28', 'Astra S Long Range', 'Production scheduled', '18–24 September'],
+    [102, 3, 'RSV-8K2D-71', 'Vega X Adventure', 'Delivery planning', '2–8 October'],
+    [9001, 1, 'RSV-EXEC-01', 'Astra S Performance', 'Executive delivery', 'Private handover']
+  ];
+  orders.forEach(row => run('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)', row));
+
+  const invoices = [
+    [501, 2, 'INV-US-2026-0842', 64900, 'Paid', 'maya-chen-final-invoice.pdf', null],
+    [502, 3, 'INV-UK-2026-0191', 71900, 'Paid', 'daniel-okafor-final-invoice.pdf', null],
+    [9001, 1, 'INV-EXEC-2026-0001', 82900, 'Paid', 'executive-delivery-invoice.pdf', 'AURORA{object_level_auth_missing}']
+  ];
+  invoices.forEach(row => run('INSERT INTO invoices VALUES (?, ?, ?, ?, ?, ?, ?)', row));
+
+  const tickets = [
+    [1, 2, 'Charge history export', 'My home charger totals look delayed by one day. Can you confirm the next sync?', 'open', '2026-08-03T08:15:00.000Z'],
+    [2, 3, 'Mobile key pairing', 'Pairing works on Wi-Fi but not via mobile data.', 'resolved', '2026-08-04T11:40:00.000Z']
+  ];
+  tickets.forEach(row => run('INSERT INTO support_tickets VALUES (?, ?, ?, ?, ?, ?)', row));
+
+  const sites = [
+    [1, 'San Francisco', 'United States', 20, 350, 'Available'],
+    [2, 'Delhi', 'India', 16, 250, 'Available'],
+    [3, 'London', 'United Kingdom', 18, 350, 'Limited'],
+    [4, 'Bengaluru', 'India', 12, 250, 'Available'],
+    [5, 'Zürich', 'Switzerland', 14, 350, 'Available']
+  ];
+  sites.forEach(row => run('INSERT INTO charging_sites VALUES (?, ?, ?, ?, ?, ?)', row));
+
+  [[1, 100, 0], [2, 100, 0], [3, 100, 0], [4, 100, 0]].forEach(row => run('INSERT INTO referral_wallets VALUES (?, ?, ?)', row));
+
+  const notices = [
+    [1, 'AuroraDrive opens Delhi corridor', 'A new 250 kW charging corridor now connects Delhi, Jaipur, and Chandigarh.', '2026-08-02'],
+    [2, 'Astra S receives over-the-air range update', 'Software 8.4 improves highway efficiency for eligible Long Range vehicles.', '2026-07-21'],
+    [3, 'Owner workshop: battery care', 'Join a live session with the energy systems team.', '2026-07-10']
+  ];
+  notices.forEach(row => run('INSERT INTO maintenance_notices VALUES (?, ?, ?, ?)', row));
+}
+
+async function initializeDatabase() {
+  if (db) return;
+  SQL = await initSqlJs({ locateFile: file => path.join(WASM_DIRECTORY, file) });
+  db = new SQL.Database();
+  createSchema();
+  seedData();
+}
+
+function reset() {
+  ensureReady();
+  db.close();
+  db = new SQL.Database();
+  createSchema();
+  seedData();
+}
+
 module.exports = {
-  prepare(sql) {
-    return db.prepare(sql);
-  },
-  exec(sql) {
-    return db.exec(sql);
-  },
-  reset() {
-    db.tables.comments.rows = [];
-    db.insert('comments', [1, 'Admin', 'Welcome to BugLearner! Practice your bug hunting skills here.']);
-    db.insert('comments', [2, 'User1', 'This platform is great for learning!']);
-    commentId = 3;
-
-    // Reset profiles
-    db.tables.profiles.rows = [];
-    db.insert('profiles', [1, 'Admin User', 'admin@buglearner.local', '555-0001', 'ak_admin_sk_9f8e7d6c5b', '123-45-6789', 'System administrator']);
-    db.insert('profiles', [2, 'Regular User', 'user@buglearner.local', '555-0002', 'ak_user_sk_4a3b2c1d0e', '987-65-4321', 'Just a regular user']);
-    db.insert('profiles', [3, 'Bob Smith', 'bob@buglearner.local', '555-0003', 'ak_bob_sk_7f8e9d0c1b', '456-78-9012', 'Bob here']);
-    db.insert('profiles', [4, 'Alice Jones', 'alice@buglearner.local', '555-0004', 'ak_alice_sk_2c3d4e5f6g', '321-54-8765', 'Alice here']);
-  },
-  rawExec(sql) {
-    return db.exec(sql);
-  },
-  nextCommentId() {
-    return commentId++;
-  }
+  initializeDatabase,
+  query,
+  get,
+  run,
+  raw,
+  scalar,
+  reset
 };

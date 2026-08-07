@@ -1,0 +1,21 @@
+services:
+  auroradrive-lab:
+    build: .
+    container_name: auroradrive-ctf-lab
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      INTERNAL_PORT: "3001"
+      LAB_DOMAIN: "auroradrive.test"
+      # Keep these false unless you are in a disposable isolated environment.
+      ENABLE_UNSAFE_OS_COMMANDS: "false"
+      ENABLE_UNSAFE_FILE_READ: "false"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: "no"
